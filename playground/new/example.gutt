@@ -1,0 +1,11 @@
+<param name={$content} value="Text content" />
+
+<h2 class="subtitle">Sub Title</h2>
+
+{$content}
+
+<for-each item={$item} key={$index} from={$arr}>
+	<variable name={$concat} value={$index ++ ":" ++ $item} />
+
+	<div>{$index} - {$item}. {$concat}</div>
+</for-each>

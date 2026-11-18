@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Next version</title>
+</head>
+<body>
+	<div id="app"></div>
+	<div>
+		<button type="button" id="update">Update</button>
+	</div>
+	<script type="module">
+		const { default: template } = await import('./generated.gutt.js')
+
+		const setState = await template(document.getElementById('app'), {})
+		let a = 1
+
+		document.getElementById('update').addEventListener('click', () => {
+			a = a % 3 + 1
+
+			setState({
+				a,
+				b: 2,
+				content: `a > b: ${a} > 2`
+			})
+		})
+	</script>
+</body>
+</html>
