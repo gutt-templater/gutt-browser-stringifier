@@ -85,6 +85,8 @@ const main = async function main(mountNode) {
 		}
 
 		upd_arr(layer, 3, scope['arr'], chunks, function (layer, chunks) {
+			layer.indx = -1
+
 			console.log('sublayer', layer)
 			scope['concat'] = scope['index'] + ':' + scope['item']
 			// проблема в том, что этот нулевой якорь находится в слое выше,
@@ -93,6 +95,8 @@ const main = async function main(mountNode) {
 			upd_var(layer, 1, scope['index'])
 			upd_var(layer, 2, scope['item'])
 			upd_var(layer, 3, scope['concat'])
+
+			finish(layer)
 		})
 
 		if (scope['a'] < scope['b']) {
@@ -250,28 +254,54 @@ const main = async function main(mountNode) {
 	}
 
 	function upd_arr(layer, indx, content, chunks, cb) {
+		let line = 0
+
 		if (!exsts(layer.subs[indx])) {
 			layer.subs[indx] = {
 				layers: [],
 				// здесь нужно хранить якоря корневых элементов на каждую итерацию массива
-				anchrs: {}
+				anchrs: {},
+				// хэшмап индексов для переиспользования
+				hashmap: new Map()
 			}
 		}
 
 		forEach(content, function (value, key) {
 			iters[indx](key, value)
+
 			// здесь нужно определить layer
 			// создать новый или найти и переиспользовать сушествующий
-			// console.log(chunks[indx](layer))
+			const l = find_layer(value, line, layer.subs[indx], layer.anchrs[indx])
 
-			const i = layer.subs[indx].layers.length
-			const a = layer.subs[indx].anchrs[i] = anchr(i)
-			const l = new_layer(a)
-
-			layer.anchrs[indx].parentNode.insertBefore(a, layer.anchrs[indx])
-			layer.subs[indx].layers.push(l)
 			cb(l, chunks[indx])
 		})
+	}
+
+	function find_layer(value, line, subs, parentAnchr) {
+		const reuse = exsts(subs.hashmap.get(value))
+		let i, a, l
+
+		if (reuse) {
+			i = subs.hashmap.get(value)
+			a = subs.anchrs[i]
+			l = subs.layers[i]
+			// subs.layers.splice(i, 0, l)
+			// console.log(subs.layers)
+
+			if (line !== i) {
+				// переместить элемент в массиве
+			}
+		} else {
+			i = subs.layers.length
+			a = subs.anchrs[i] = anchr(i)
+			l = new_layer(a)
+			parentAnchr.parentNode.insertBefore(a, parentAnchr)
+			subs.layers.push(l)
+		}
+
+		subs.hashmap.set(value, i)
+
+		return l
 	}
 
 	function cr_elms_of_con(content) {
