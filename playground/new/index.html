@@ -13,8 +13,11 @@
 	<script type="module">
 		const { default: template } = await import('./generated.gutt.js')
 
-		const setState = await template(document.getElementById('app'), {})
 		let a = 1
+		let arr = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+		const setState = await template(document.getElementById('app'), {
+			arr
+		})
 
 		document.getElementById('update').addEventListener('click', () => {
 			a = a % 3 + 1
@@ -22,7 +25,8 @@
 			setState({
 				a,
 				b: 2,
-				content: `a > b: ${a} > 2`
+				content: `a > b: ${a} > 2`,
+				arr: ['a', 'c', 'b', 'd', 'e', 'g']
 			})
 		})
 	</script>

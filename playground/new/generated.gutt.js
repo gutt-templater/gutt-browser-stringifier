@@ -5,9 +5,7 @@ const main = async function main(mountNode) {
 	const avatar_div = document.createElement('div')
 	const copy = Function.prototype.call.bind(Array.prototype.slice)
 	const mountAnchr = anchr(0)
-	const layers = {
-		0: new_layer(mountAnchr)
-	}
+	const root_layer = new_layer(mountAnchr)
 	const t_key_wrds = ['h2', 'class', 'subtitle', 'Sub Title', 'h3', 'bigger', 'smaller', 'div']
 	const bool_attrs = []
 
@@ -27,11 +25,11 @@ const main = async function main(mountNode) {
 					]
 				),
 				el(t_key_wrds[7], {}, [
-					layer.anchrs[1] = anchr(1),
+					layer.anchrs[1] = anchr('t1'),
 				]),
-				layer.anchrs[2] = anchr(2),
-				layer.anchrs[3] = anchr(3),
-				layer.anchrs[4] = anchr(4),
+				layer.anchrs[2] = anchr('e2'),
+				layer.anchrs[3] = anchr('a3'),
+				layer.anchrs[4] = anchr('e4'),
 			]
 		},
 		2: function () {
@@ -45,11 +43,11 @@ const main = async function main(mountNode) {
 			0: function (layer) {
 				return [
 					el(t_key_wrds[7], {}, [
-						layer.anchrs[1] = anchr(1),
+						layer.anchrs[1] = anchr('t3:1'),
 						txt(' - '),
-						layer.anchrs[2] = anchr(2),
+						layer.anchrs[2] = anchr('t3:2'),
 						txt('. '),
-						layer.anchrs[3] = anchr(3)
+						layer.anchrs[3] = anchr('t3:3')
 					])
 				]
 			}
@@ -87,7 +85,7 @@ const main = async function main(mountNode) {
 		upd_arr(layer, 3, scope['arr'], chunks, function (layer, chunks) {
 			layer.indx = -1
 
-			console.log('sublayer', layer)
+			// console.log('sublayer', layer)
 			scope['concat'] = scope['index'] + ':' + scope['item']
 			// проблема в том, что этот нулевой якорь находится в слое выше,
 			// а тут используется локальный для каждой итерации обхода массива
@@ -105,7 +103,7 @@ const main = async function main(mountNode) {
 
 		finish(layer)
 
-		console.log(layers)
+		// console.log(layers)
 	}
 
 	if (arguments.length <= 2) {
@@ -115,7 +113,7 @@ const main = async function main(mountNode) {
 	}
 
 	mountNode.appendChild(mountAnchr)
-	run(layers[0])
+	run(root_layer)
 
 	function forEach(data, cb) {
 		var field
@@ -254,54 +252,59 @@ const main = async function main(mountNode) {
 	}
 
 	function upd_arr(layer, indx, content, chunks, cb) {
+		const next_cache = new Map()
+		const next_layers = {}
 		let line = 0
+		let currentAnchr = layer.anchrs[indx]
+		let el
+		let sub
+		let temp_l
 
-		if (!exsts(layer.subs[indx])) {
-			layer.subs[indx] = {
-				layers: [],
-				// здесь нужно хранить якоря корневых элементов на каждую итерацию массива
-				anchrs: {},
-				// хэшмап индексов для переиспользования
-				hashmap: new Map()
-			}
+		sub = exsts(layer.subs[indx]) ? layer.subs[indx] : layer.subs[indx] = {
+			layers: {},
+			cache: new Map()
 		}
 
 		forEach(content, function (value, key) {
 			iters[indx](key, value)
 
-			// здесь нужно определить layer
-			// создать новый или найти и переиспользовать сушествующий
-			const l = find_layer(value, line, layer.subs[indx], layer.anchrs[indx])
+			const pos = sub.cache.get(value)
+			let a, l, i
+
+			if (pos > -1) {
+				l = sub.layers[pos]
+
+				if (pos > line) {
+					//todo: проверить, что если элемент массива не содержит контейнера, то все его якоря тоже
+					//переносятся, как и элементы
+					currentAnchr.parentNode.insertBefore(l.anchrs[0], currentAnchr.nextSibling)
+					mnt_elms(l, 0)
+				}
+
+				sub.cache.delete(value)
+			} else {
+				l = new_layer(a = anchr('i' + line))
+				currentAnchr.parentNode.insertBefore(a, currentAnchr.nextSibling)
+			}
 
 			cb(l, chunks[indx])
+			next_layers[line] = l
+			next_cache.set(value, line++)
+			currentAnchr = l.anchrs[0]
 		})
-	}
 
-	function find_layer(value, line, subs, parentAnchr) {
-		const reuse = exsts(subs.hashmap.get(value))
-		let i, a, l
+		const rm_list = sub.cache.values()
 
-		if (reuse) {
-			i = subs.hashmap.get(value)
-			a = subs.anchrs[i]
-			l = subs.layers[i]
-			// subs.layers.splice(i, 0, l)
-			// console.log(subs.layers)
-
-			if (line !== i) {
-				// переместить элемент в массиве
-			}
-		} else {
-			i = subs.layers.length
-			a = subs.anchrs[i] = anchr(i)
-			l = new_layer(a)
-			parentAnchr.parentNode.insertBefore(a, parentAnchr)
-			subs.layers.push(l)
+		for (indx of rm_list) {
+			temp_l = sub.layers[indx]
+			temp_l.anchrs[0].parentNode.removeChild(temp_l.anchrs[0])
+			temp_l.elms[0].forEach(function(el) {
+				el.parentNode.removeChild(el)
+			})
 		}
 
-		subs.hashmap.set(value, i)
-
-		return l
+		sub.cache = next_cache
+		sub.layers = next_layers
 	}
 
 	function cr_elms_of_con(content) {
@@ -341,9 +344,9 @@ const main = async function main(mountNode) {
 			state = Object.assign({}, props)
 		// }
 
-		run(layers[0])
-		console.log(layers[0])
+		run(root_layer)
 	}
+		console.log(root_layer)
 
 	return setState
 }
