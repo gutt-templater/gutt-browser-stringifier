@@ -116,7 +116,7 @@ const main = async function main(mountNode) {
 	run(root_layer)
 
 	function forEach(data, cb) {
-		var field
+		let field
 
 		for (field in data) {
 			if (data.hasOwnProperty(field)) {
@@ -235,10 +235,10 @@ const main = async function main(mountNode) {
 	}
 
 	function upd_var(layer, indx, content) {
-		if (!exsts(layer.elms[indx])) {
-			layer.elms[indx] = []
-		} else {
+		if (exsts(layer.elms[indx])) {
 			rm_elms(layer, indx)
+		} else {
+			layer.elms[indx] = []
 		}
 		// if (exsts(layer.textCache[index]) && layer.textCache[index] !== content) {
 		// 	remove(TEXT_NODE, layer, index)
@@ -255,36 +255,42 @@ const main = async function main(mountNode) {
 		const next_cache = new Map()
 		const next_layers = {}
 		let line = 0
+		let shift_top = 0
+		let shift_bottom = 0
 		let currentAnchr = layer.anchrs[indx]
 		let el
 		let sub
 		let temp_l
 
 		sub = exsts(layer.subs[indx]) ? layer.subs[indx] : layer.subs[indx] = {
-			layers: {},
-			cache: new Map()
+			lrs: {},
+			che: new Map()
 		}
 
 		forEach(content, function (value, key) {
 			iters[indx](key, value)
 
-			const pos = sub.cache.get(value)
+			const current = sub.che.get(value)
+			const parent = currentAnchr.parentNode
+			const next = currentAnchr.nextSibling
 			let a, l, i
 
-			if (pos > -1) {
-				l = sub.layers[pos]
+			if (exsts(current)) {
+				l = sub.lrs[current]
 
-				if (pos > line) {
-					//todo: проверить, что если элемент массива не содержит контейнера, то все его якоря тоже
-					//переносятся, как и элементы
-					currentAnchr.parentNode.insertBefore(l.anchrs[0], currentAnchr.nextSibling)
+				if (current + shift_top - shift_bottom > line) {
+					shift_bottom = current + shift_top - line
+				} else if (current + shift_top - shift_bottom < line) {
+					shift_bottom--
+					ib(l.anchrs[0], next, parent)
 					mnt_elms(l, 0)
 				}
 
-				sub.cache.delete(value)
+				sub.che.delete(value)
 			} else {
 				l = new_layer(a = anchr('i' + line))
-				currentAnchr.parentNode.insertBefore(a, currentAnchr.nextSibling)
+				ib(a, next, parent)
+				shift_top++
 			}
 
 			cb(l, chunks[indx])
@@ -293,18 +299,16 @@ const main = async function main(mountNode) {
 			currentAnchr = l.anchrs[0]
 		})
 
-		const rm_list = sub.cache.values()
+		const rm_list = sub.che.values()
 
 		for (indx of rm_list) {
-			temp_l = sub.layers[indx]
-			temp_l.anchrs[0].parentNode.removeChild(temp_l.anchrs[0])
-			temp_l.elms[0].forEach(function(el) {
-				el.parentNode.removeChild(el)
-			})
+			temp_l = sub.lrs[indx]
+			rm(temp_l.anchrs[0])
+			temp_l.elms[0].forEach(rm)
 		}
 
-		sub.cache = next_cache
-		sub.layers = next_layers
+		sub.che = next_cache
+		sub.lrs = next_layers
 	}
 
 	function cr_elms_of_con(content) {
@@ -319,7 +323,7 @@ const main = async function main(mountNode) {
 
 	function mnt_elms(layer, indx) {
 		layer.elms[indx].forEach(function (el) {
-			layer.anchrs[indx].parentNode.insertBefore(el, layer.anchrs[indx])
+			ib(el, layer.anchrs[indx])
 			if (el.parentNode === layer.anchrs[0].parentNode && layer.elms[0].indexOf(el) === -1) layer.elms[0].push(el)
 		})
 	}
@@ -328,9 +332,17 @@ const main = async function main(mountNode) {
 		let pos
 
 		layer.elms[indx].splice(0, layer.elms[indx].length).map(function (el) {
-			el.parentNode.removeChild(el)
+			rm(el)
 			if (indx && (pos = layer.elms[0].indexOf(el)) !== -1) layer.elms[0].splice(pos, 1)
 		})
+	}
+
+	function rm(el) {
+		el.parentNode.removeChild(el)
+	}
+
+	function ib(el, an, par) {
+		(par || an.parentNode).insertBefore(el, an)
 	}
 
 	function setState(props) {
